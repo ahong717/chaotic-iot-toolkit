@@ -1097,6 +1097,16 @@ HTML_PAGE = r"""<!DOCTYPE html>
           • 等待約 20～30 秒重開機完成，手機/電腦就會重新掃到 <code>LLM_xxxx</code> 開頭的 Wi-Fi 熱點。
         </div>
         <div class="note">
+          <b>🔑 關於 <code>A9_PREKEY</code> 設定（下載單一 .exe 新用戶必看）：</b><br>
+          • 基於開源合規，公開版程式與 <code>.exe</code> 預設不含原廠共用解密金鑰 <code>A9_PREKEY</code>。<br>
+          • 若偵測時出現 <code>A9_PREKEY is not set</code>，請在執行檔同層建立 <code>.env</code>（填入 <code>A9_PREKEY=...</code>），或直接在下方貼上並儲存（金鑰可於公開技術文件 <code>Yeti47/cheap-shot</code> 或 <code>fusetim.space</code> 查得）：
+          <div class="row" style="margin-top:6px;margin-bottom:0;">
+            <input type="password" id="a9PrekeyInput" placeholder="貼上 A9_PREKEY 後按儲存 (會自動寫入本機 .env)" style="min-width:180px;">
+            <button class="sec" onclick="saveA9Prekey()">💾 儲存金鑰</button>
+          </div>
+          <div id="a9PrekeyMsg" class="status-line"></div>
+        </div>
+        <div class="note">
           <b>🌐 跨網段掃描說明（例如電腦在 .10、攝影機在 .20）：</b><br>
           • 留空按「偵測」只會掃描本機同網段（因為路由器預設不跨 VLAN 轉發廣播）。<br>
           • 若要跨網段掃描，請在左上角輸入框直接填寫目標網段，例如 <code>192.168.20.0/24</code>（多網段可用逗號隔開：<code>192.168.10.0/24, 192.168.20.0/24</code>），本工具會記住上次輸入的網段。<br>
@@ -1423,9 +1433,21 @@ async function setWifi() {
   }
 }
 
-function copyYaml() {
+async function copyYaml() {
   navigator.clipboard.writeText(document.getElementById('haYaml').textContent);
   alert('已複製 YAML 設定！');
+}
+
+async function saveA9Prekey() {
+  const val = document.getElementById('a9PrekeyInput').value.trim();
+  if (!val) return alert('請先貼上 A9_PREKEY');
+  try {
+    const res = await api('/api/a9/prekey', { prekey: val });
+    document.getElementById('a9PrekeyMsg').textContent = res.message;
+    document.getElementById('a9PrekeyInput').value = '';
+  } catch (e) {
+    document.getElementById('a9PrekeyMsg').textContent = '失敗：' + e.message;
+  }
 }
 
 let savedWifis = [];
@@ -2065,6 +2087,15 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/select":
                 info = MGR.select_device(body.get("did", ""))
                 self._send_json(200, info)
+            elif path == "/api/a9/prekey":
+                val = (body.get("prekey") or "").strip()
+                if not val:
+                    raise RuntimeError("A9_PREKEY 不可為空")
+                os.environ["A9_PREKEY"] = val
+                env_file = os.path.join(BASE_DIR, ".env")
+                with open(env_file, "w", encoding="utf-8") as f:
+                    f.write(f"A9_PREKEY={val}\n")
+                self._send_json(200, {"ok": True, "message": "✅ 已儲存到本機 .env，現在可直接按「🔍 偵測 / 連線」了！"})
             elif path == "/api/stream/start":
                 MGR.start_stream(bool(body.get("audio", False)))
                 self._send_json(200, {"ok": True})
