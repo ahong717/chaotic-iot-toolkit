@@ -1,0 +1,11 @@
+# Private / runtime files
+test_snapshot.jpg
+*.jpg
+*.png
+.env
+A9/
+ino-a9-local-bridge/
+__pycache__/
+*.pyc
+.venv/
+broadlink_remotes.json
