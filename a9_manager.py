@@ -831,7 +831,7 @@ class BroadlinkManager:
                         break
                 except Exception:
                     pass
-            if not freq:
+            if freq is None:
                 raise RuntimeError("RF 掃頻逾時（請按住實體遙控器按鍵約 2~3 秒）")
 
             time.sleep(0.3)
@@ -1290,6 +1290,10 @@ async function api(path, body = null) {
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || '請求失敗');
   return data;
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
 function renderTabs() {
@@ -2149,14 +2153,21 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="A9 Camera Local Web Manager")
+    ap = argparse.ArgumentParser(description="Chaotic IoT Toolkit Local Web Manager")
     ap.add_argument("--port", type=int, default=8090)
     ap.add_argument("--no-browser", action="store_true")
     args = ap.parse_args()
 
-    srv = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     url = f"http://127.0.0.1:{args.port}/"
-    print(f"[*] A9 管理小工具已啟動：{url}", flush=True)
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    except OSError:
+        print(f"[*] 埠位 {args.port} 已被佔用（工具可能已在背景執行中），直接為您開啟網頁：{url}", flush=True)
+        if not args.no_browser:
+            webbrowser.open(url)
+        return
+
+    print(f"[*] Chaotic IoT Toolkit 已啟動：{url}", flush=True)
     if not args.no_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     try:
