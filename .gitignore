@@ -9,3 +9,8 @@ __pycache__/
 *.pyc
 .venv/
 broadlink_remotes.json
+
+# PyInstaller build artifacts
+build/
+dist/
+*.spec

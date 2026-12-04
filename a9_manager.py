@@ -27,8 +27,34 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-A9_DIR = os.path.join(BASE_DIR, "A9")
+if getattr(sys, "frozen", False):
+    BASE_DIR = os.path.dirname(sys.executable)
+    BUNDLE_DIR = getattr(sys, "_MEIPASS", BASE_DIR)
+else:
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+    BUNDLE_DIR = BASE_DIR
+
+# Load .env next to executable/script if A9_PREKEY is not already set
+if not os.environ.get("A9_PREKEY"):
+    for _env_path in (os.path.join(BASE_DIR, ".env"), os.path.join(BASE_DIR, "A9", ".env")):
+        if os.path.isfile(_env_path):
+            try:
+                with open(_env_path, encoding="utf-8") as _f:
+                    for _line in _f:
+                        _line = _line.strip()
+                        if _line and not _line.startswith("#") and "=" in _line:
+                            _k, _v = _line.split("=", 1)
+                            if _k.strip() == "A9_PREKEY" and _v.strip():
+                                os.environ["A9_PREKEY"] = _v.strip().strip('"').strip("'")
+                                break
+            except OSError:
+                pass
+            if os.environ.get("A9_PREKEY"):
+                break
+
+A9_DIR = os.path.join(BUNDLE_DIR, "A9")
+if not os.path.isdir(A9_DIR):
+    A9_DIR = os.path.join(BASE_DIR, "A9")
 if A9_DIR not in sys.path:
     sys.path.insert(0, A9_DIR)
 
