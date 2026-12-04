@@ -360,6 +360,11 @@ class CameraManager:
         return list(found.values())
 
     def discover_camera(self, target_ip: str | None = None) -> dict:
+        try:
+            prekey = P.ctrl_prekey().decode("ascii", "replace")
+        except SystemExit:
+            raise RuntimeError("尚未設定 A9_PREKEY！請先在右下角「🔑 關於 A9_PREKEY 設定」貼上金鑰並按「💾 儲存金鑰」。")
+
         target_ip = target_ip.strip() if target_ip else None
         devs = self._discover_multi_nic(target_ip)
         if not devs:
@@ -387,7 +392,7 @@ class CameraManager:
             self.devices = devices
             self.device = devices[0]
             self.last_error = None
-        return {"devices": devices, "count": len(devices), "prekey": P.ctrl_prekey().decode("ascii", "replace"), **devices[0]}
+        return {"devices": devices, "count": len(devices), "prekey": prekey, **devices[0]}
 
     def select_device(self, did: str) -> dict:
         self.stop_stream()
@@ -961,7 +966,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>A9 攝影機本地設定與串流小工具</title>
+<title>Chaotic IoT Toolkit — A9 攝影機 & Broadlink 本地管理工具</title>
 <style>
   :root { --bg:#0f172a; --card:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --danger:#ef4444; }
   * { box-sizing:border-box; }
@@ -1099,7 +1104,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         <div class="note">
           <b>🔑 關於 <code>A9_PREKEY</code> 設定（下載單一 .exe 新用戶必看）：</b><br>
           • 基於開源合規，公開版程式與 <code>.exe</code> 預設不含原廠共用解密金鑰 <code>A9_PREKEY</code>。<br>
-          • 若偵測時出現 <code>A9_PREKEY is not set</code>，請在執行檔同層建立 <code>.env</code>（填入 <code>A9_PREKEY=...</code>），或直接在下方貼上並儲存（金鑰可於公開技術文件 <code>Yeti47/cheap-shot</code> 或 <code>fusetim.space</code> 查得）：
+          • 若偵測時出現「尚未設定 A9_PREKEY」，請開啟 <a href="https://github.com/Yeti47/cheap-shot/blob/main/docs/protocol.md" target="_blank" style="color:#38bdf8;">cheap-shot 協定文件</a>，按 <code>Ctrl+F</code> 搜尋 <code>PREKEY =</code>，複製該串 24 字元金鑰貼到下方並按儲存（會自動寫入本機 <code>.env</code>）：
           <div class="row" style="margin-top:6px;margin-bottom:0;">
             <input type="password" id="a9PrekeyInput" placeholder="貼上 A9_PREKEY 後按儲存 (會自動寫入本機 .env)" style="min-width:180px;">
             <button class="sec" onclick="saveA9Prekey()">💾 儲存金鑰</button>
@@ -2139,7 +2144,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(200, res)
             else:
                 self.send_error(404)
-        except Exception as exc:
+        except (Exception, SystemExit) as exc:
             self._send_json(400, {"error": str(exc)})
 
 
